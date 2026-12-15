@@ -1,3 +1,7 @@
+// Flutter 3.47+ deprecates this library in favour of package:material_ui, which
+// older Flutter versions (this package supports >=3.24) don't have. Keep the
+// import until the minimum Flutter version is raised.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
