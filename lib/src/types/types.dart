@@ -230,25 +230,111 @@ class ItemSnapshot {
 // Intents
 // ============================================================
 
+/// The shopper who will organize the group payment, when you already know them.
+class IntentCustomer {
+  const IntentCustomer({required this.phone});
+
+  /// E.164 mobile: `+9665XXXXXXXX` for SAR, `+9715XXXXXXXX` for AED.
+  /// Hosted checkout opens on code entry and sends the code to this number;
+  /// only this number can start the group payment.
+  final String phone;
+
+  JsonMap toJson() => {'phone': phone};
+}
+
+/// Whether shoppers see the item list or only the order total.
+enum IntentItemsDisplay {
+  shown,
+  hidden;
+
+  static IntentItemsDisplay? tryParse(String? value) {
+    switch (value) {
+      case 'shown':
+        return IntentItemsDisplay.shown;
+      case 'hidden':
+        return IntentItemsDisplay.hidden;
+      default:
+        return null;
+    }
+  }
+}
+
+/// What shoppers see on checkout, contributor pages and messages.
+class IntentDisplay {
+  const IntentDisplay({
+    this.items = IntentItemsDisplay.shown,
+    this.summaryLabel,
+    this.summaryLabelAr,
+  });
+
+  /// [IntentItemsDisplay.hidden]: one summary line with the total instead of
+  /// the items, and pay-by-product is turned off.
+  final IntentItemsDisplay items;
+
+  /// The summary line when items are hidden. Default "{Store name} order".
+  final String? summaryLabel;
+
+  /// Arabic summary line. Default "طلب {Store name}".
+  final String? summaryLabelAr;
+
+  JsonMap toJson() => {
+        'items': items.name,
+        if (summaryLabel != null) 'summaryLabel': summaryLabel,
+        if (summaryLabelAr != null) 'summaryLabelAr': summaryLabelAr,
+      };
+}
+
 class CreateIntentParams {
   const CreateIntentParams({
-    required this.itemSnapshot,
+    this.itemSnapshot,
     required this.totalAmount,
     this.currency = 'SAR',
     this.metadata,
+    this.customer,
+    this.display,
   });
 
-  final List<ItemSnapshot> itemSnapshot;
+  /// Line items. Optional only when `display.items` is
+  /// [IntentItemsDisplay.hidden]; when sent with hidden items they stay on your
+  /// merchant records and webhooks but are never shown to shoppers.
+  final List<ItemSnapshot>? itemSnapshot;
+
+  /// Total in the smallest currency unit. Must equal the sum of item prices
+  /// when items are sent.
   final int totalAmount;
   final String currency;
   final Map<String, dynamic>? metadata;
 
+  /// The organizer, when known: checkout opens on code entry for this number.
+  final IntentCustomer? customer;
+
+  /// Show the items (default) or only the order total.
+  final IntentDisplay? display;
+
   JsonMap toJson() => {
-        'itemSnapshot': itemSnapshot.map((e) => e.toJson()).toList(),
+        if (itemSnapshot != null)
+          'itemSnapshot': itemSnapshot!.map((e) => e.toJson()).toList(),
         'totalAmount': totalAmount,
         'currency': currency,
         if (metadata != null) 'metadata': metadata,
+        if (customer != null) 'customer': customer!.toJson(),
+        if (display != null) 'display': display!.toJson(),
       };
+}
+
+/// The organizer as the public intent shows it: the number is masked.
+class CheckoutCustomer {
+  const CheckoutCustomer(
+      {required this.phoneMasked, required this.phoneLocked});
+
+  /// e.g. `+966 5•••••678`.
+  final String phoneMasked;
+  final bool phoneLocked;
+
+  factory CheckoutCustomer.fromJson(JsonMap json) => CheckoutCustomer(
+        phoneMasked: json['phoneMasked'] as String,
+        phoneLocked: json['phoneLocked'] as bool? ?? true,
+      );
 }
 
 class MerchantSummary {
@@ -286,6 +372,10 @@ class CheckoutIntent {
     this.apiKeyId,
     this.apiKeyLabel,
     this.merchant,
+    this.customerPhone,
+    this.hideItems = false,
+    this.customer,
+    this.itemsDisplay,
   });
 
   final String id;
@@ -300,6 +390,18 @@ class CheckoutIntent {
   final DateTime expiresAt;
   final DateTime createdAt;
   final MerchantSummary? merchant;
+
+  /// On create only: the phone you passed in `customer.phone`.
+  final String? customerPhone;
+
+  /// On create only: `true` when `display.items` was hidden.
+  final bool hideItems;
+
+  /// On `get` only: the organizer, with the number masked.
+  final CheckoutCustomer? customer;
+
+  /// On `get` only: whether shoppers see the items or only the total.
+  final IntentItemsDisplay? itemsDisplay;
 
   factory CheckoutIntent.fromJson(JsonMap json) => CheckoutIntent(
         id: json['id'] as String,
@@ -318,6 +420,15 @@ class CheckoutIntent {
         createdAt: DateTime.parse(json['createdAt'] as String),
         merchant: json['merchant'] is JsonMap
             ? MerchantSummary.fromJson(json['merchant'] as JsonMap)
+            : null,
+        customerPhone: json['customerPhone'] as String?,
+        hideItems: json['hideItems'] as bool? ?? false,
+        customer: json['customer'] is JsonMap
+            ? CheckoutCustomer.fromJson(json['customer'] as JsonMap)
+            : null,
+        itemsDisplay: json['display'] is JsonMap
+            ? IntentItemsDisplay.tryParse(
+                (json['display'] as JsonMap)['items'] as String?)
             : null,
       );
 }
@@ -488,8 +599,9 @@ class Contribution {
   factory Contribution.fromJson(JsonMap json) => Contribution(
         id: json['id'] as String,
         amount: (json['amount'] as num).toInt(),
-        paymentStatus: PaymentStatus.tryParse(json['paymentStatus'] as String?) ??
-            PaymentStatus.pending,
+        paymentStatus:
+            PaymentStatus.tryParse(json['paymentStatus'] as String?) ??
+                PaymentStatus.pending,
         paidAt: json['paidAt'] != null
             ? DateTime.tryParse(json['paidAt'] as String)
             : null,

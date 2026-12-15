@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- Add `CreateIntentParams.customer` (`IntentCustomer`): names the organizer.
+  Hosted checkout opens on code entry for that number, which is locked.
+- Add `CreateIntentParams.display` (`IntentDisplay`, `IntentItemsDisplay`):
+  `hidden` shows shoppers only the order total and turns off pay-by-product.
+- `CreateIntentParams.itemSnapshot` is now optional (nullable). It is still
+  required unless items are hidden; the API enforces this. Code that reads
+  `params.itemSnapshot` must handle `null`.
+- `CheckoutIntent` gains `customerPhone` and `hideItems` (on create), plus
+  `customer` (masked) and `itemsDisplay` (on `get`).
+- Requires the matching QattaPay API release.
+
 ## 1.1.0
 
 - Add `SplitMode.byProduct` (pay by product) and `ContributionInvitation.assignedItems`.
