@@ -92,6 +92,29 @@ final result = await qattapay.intents.create(
 return {'intentId': result.intent.id};
 ```
 
+#### Known organizer and total-only orders
+
+Use these when the shopper is already signed in on your side, or when the basket shouldn't be shown to the group:
+
+- `customer`: the organizer's mobile in E.164 (`+9665XXXXXXXX` for SAR, `+9715XXXXXXXX` for AED). Checkout opens straight on code entry and sends the code to that number on arrival. Only that number can start the group payment, and the browser only ever sees it masked.
+- `display` with `IntentItemsDisplay.hidden`: shoppers see one line with the order total instead of the items. Pay-by-product is turned off. `itemSnapshot` becomes optional. If you send it, your items still appear in your dashboard and in the `order.funded` webhook.
+
+```dart
+final result = await qattapay.intents.create(
+  const CreateIntentParams(
+    totalAmount: 24500, // SAR 245.00
+    currency: 'SAR',
+    customer: IntentCustomer(phone: '+966512345678'),
+    display: IntentDisplay(
+      items: IntentItemsDisplay.hidden,
+      summaryLabel: 'Order #881', // optional
+      summaryLabelAr: 'طلب رقم 881', // optional
+    ),
+    metadata: {'orderId': '881'},
+  ),
+);
+```
+
 Or use Node (`@hadawi/sdk`) / Laravel (`qattapay/laravel`) — same API.
 
 Amounts are integers in the **smallest currency unit** (halalas for SAR — e.g. `15000` = 150.00 SAR).

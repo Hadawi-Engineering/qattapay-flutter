@@ -83,6 +83,44 @@ void main() {
       expect((json['itemSnapshot'] as List).first['reference'], 'w1');
     });
 
+    test('CreateIntentParams sends customer and display without items', () {
+      const params = CreateIntentParams(
+        totalAmount: 24500,
+        customer: IntentCustomer(phone: '+966512345678'),
+        display: IntentDisplay(
+          items: IntentItemsDisplay.hidden,
+          summaryLabel: 'Order #881',
+        ),
+      );
+      final json = params.toJson();
+      expect(json.containsKey('itemSnapshot'), isFalse);
+      expect(json['customer'], {'phone': '+966512345678'});
+      expect(
+          json['display'], {'items': 'hidden', 'summaryLabel': 'Order #881'});
+    });
+
+    test('CheckoutIntent parses masked customer and display', () {
+      final intent = CheckoutIntent.fromJson({
+        'id': 'int_1',
+        'merchantId': 'm1',
+        'itemSnapshot': [
+          {'name': 'Jahez order', 'nameAr': 'طلب جاهز', 'price': 24500},
+        ],
+        'totalAmount': 24500,
+        'currency': 'SAR',
+        'metadata': <String, dynamic>{},
+        'status': 'pending',
+        'expiresAt': '2026-12-16T00:00:00.000Z',
+        'createdAt': '2026-12-15T00:00:00.000Z',
+        'customer': {'phoneMasked': '+966 5•••••678', 'phoneLocked': true},
+        'display': {'items': 'hidden'},
+      });
+      expect(intent.customer?.phoneMasked, '+966 5•••••678');
+      expect(intent.customer?.phoneLocked, isTrue);
+      expect(intent.itemsDisplay, IntentItemsDisplay.hidden);
+      expect(intent.customerPhone, isNull);
+    });
+
     test('OrderDetail parses wrapped API shape', () {
       final detail = OrderDetail.fromJson({
         'order': {
